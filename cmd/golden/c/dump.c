@@ -165,6 +165,8 @@ static void dump_func(const char *name)
    TA_Integer beg = -1, nb = -1;
    const TA_Integer allowedPrice = TA_IN_PRICE_OPEN | TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW |
                                    TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME;
+   const TA_Integer allPriceComponents = allowedPrice | TA_IN_PRICE_OPENINTEREST |
+                                         TA_IN_PRICE_TIMESTAMP;
    unsigned k;
    int i;
    FILE *f;
@@ -181,7 +183,9 @@ static void dump_func(const char *name)
       pn = ii->paramName ? ii->paramName : "(null)";
       switch (ii->type) {
       case TA_Input_Price:
-         if (ii->flags & ~allowedPrice)
+         /* Mask out non-component bits such as TA_IN_POSITIVE/NEGATIVE/ZERO
+          * (0x100-0x400), which newer TA-Lib sets beside the components. */
+         if (ii->flags & allPriceComponents & ~allowedPrice)
             die("%s: price input %s needs a component other than OHLCV (flags 0x%x)", name, pn, (unsigned)ii->flags);
          CHECK(TA_SetInputParamPricePtr(ph, k, op, hi, lo, cl, vo, NULL), "TA_SetInputParamPricePtr");
          break;

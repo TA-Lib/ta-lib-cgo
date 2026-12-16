@@ -12,7 +12,7 @@ import (
 	"unsafe"
 )
 
-//go:generate go run ./cmd/gen v0.8.3
+//go:generate go run ./cmd/gen v0.8.4
 //go:generate go run ./cmd/golden
 
 func init() {

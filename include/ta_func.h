@@ -59,13 +59,12 @@ extern "C" {
  * differ in the last bits.
  *
  * Open( &stream, inputs..., historyLen, params..., out ) warms up on
- * historyLen bars and hands back a handle. It wants at least one bar --
- * fewer is TA_OUT_OF_RANGE_START_INDEX -- and MORE than
- * TA_<NAME>_Lookback() of them; short of that it answers
- * TA_INSUFFICIENT_HISTORY, the one recoverable code, meaning send more bars
- * rather than fix the call. A handle it returns must be closed; a FAILED
- * Open sets the handle to NULL rather than leaving it alone, so do not open
- * into a variable still holding a live one.
+ * historyLen bars and hands back a handle. It wants MORE than
+ * TA_<NAME>_Lookback() of them; short of that, an empty history included,
+ * it answers TA_INSUFFICIENT_HISTORY, the one recoverable code, meaning
+ * send more bars rather than fix the call. A handle it returns must be
+ * closed; a FAILED Open sets the handle to NULL rather than leaving it
+ * alone, so do not open into a variable still holding a live one.
  *
  * Update( stream, bar..., out ) commits one CLOSED bar and answers its value.
  * A bar that is not finite is refused with TA_BAD_PARAM and nothing moves --
@@ -893,6 +892,129 @@ TA_LIB_API TA_RetCode TA_ADXR_Advance( TA_ADXR_Stream *stream );
 TA_LIB_API TA_RetCode TA_ADXR_Clone( const TA_ADXR_Stream *stream, TA_ADXR_Stream **clone );
 
 /*
+ * TA_ALLIGATOR - Williams Alligator
+ * 
+ * Input  = High, Low
+ * Output = double, double, double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInJawPeriod:(From 1 to 100000)
+ *    Time period for the jaw line
+ * 
+ * optInJawShift:(From 0 to 100000)
+ *    Bars ahead the jaw line is drawn
+ * 
+ * optInTeethPeriod:(From 1 to 100000)
+ *    Time period for the teeth line
+ * 
+ * optInTeethShift:(From 0 to 100000)
+ *    Bars ahead the teeth line is drawn
+ * 
+ * optInLipsPeriod:(From 1 to 100000)
+ *    Time period for the lips line
+ * 
+ * optInLipsShift:(From 0 to 100000)
+ *    Bars ahead the lips line is drawn
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_ALLIGATOR( int    startIdx,
+                                    int    endIdx,
+                                               const double inHigh[],
+                                               const double inLow[],
+                                               int           optInJawPeriod, /* From 1 to 100000 */
+                                               int           optInJawShift, /* From 0 to 100000 */
+                                               int           optInTeethPeriod, /* From 1 to 100000 */
+                                               int           optInTeethShift, /* From 0 to 100000 */
+                                               int           optInLipsPeriod, /* From 1 to 100000 */
+                                               int           optInLipsShift, /* From 0 to 100000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outJaw[],
+                                               double        outTeeth[],
+                                               double        outLips[] );
+
+TA_LIB_API TA_RetCode TA_S_ALLIGATOR( int    startIdx,
+                                      int    endIdx,
+                                                 const float  inHigh[],
+                                                 const float  inLow[],
+                                                 int           optInJawPeriod, /* From 1 to 100000 */
+                                                 int           optInJawShift, /* From 0 to 100000 */
+                                                 int           optInTeethPeriod, /* From 1 to 100000 */
+                                                 int           optInTeethShift, /* From 0 to 100000 */
+                                                 int           optInLipsPeriod, /* From 1 to 100000 */
+                                                 int           optInLipsShift, /* From 0 to 100000 */
+                                                 int          *outBegIdx,
+                                                 int          *outNBElement,
+                                                 double        outJaw[],
+                                                 double        outTeeth[],
+                                                 double        outLips[] );
+
+TA_LIB_API int TA_ALLIGATOR_Lookback( int           optInJawPeriod, /* From 1 to 100000 */
+                                               int           optInJawShift, /* From 0 to 100000 */
+                                               int           optInTeethPeriod, /* From 1 to 100000 */
+                                               int           optInTeethShift, /* From 0 to 100000 */
+                                               int           optInLipsPeriod, /* From 1 to 100000 */
+                                               int           optInLipsShift );  /* From 0 to 100000 */
+TA_LIB_API int TA_ALLIGATOR_DisplayShift( int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_ALLIGATOR: incremental per-bar evaluation.
+ */
+typedef struct TA_ALLIGATOR_Stream TA_ALLIGATOR_Stream;
+
+TA_LIB_API TA_RetCode TA_ALLIGATOR_Open( TA_ALLIGATOR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double *outJaw, double *outTeeth, double *outLips );
+
+TA_LIB_API TA_RetCode TA_ALLIGATOR_Update( TA_ALLIGATOR_Stream *stream, double inHigh, double inLow, double *outJaw, double *outTeeth, double *outLips );
+
+TA_LIB_API TA_RetCode TA_ALLIGATOR_Peek( const TA_ALLIGATOR_Stream *stream, double inHigh, double inLow, double *outJaw, double *outTeeth, double *outLips );
+
+TA_LIB_API TA_RetCode TA_ALLIGATOR_Close( TA_ALLIGATOR_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_ALLIGATOR( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_ALLIGATOR_OpenAndFill( TA_ALLIGATOR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outJaw[], double outTeeth[], double outLips[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_ALLIGATOR_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_ALLIGATOR_Value( const TA_ALLIGATOR_Stream *stream, double *outJaw, double *outTeeth, double *outLips );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_ALLIGATOR reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_ALLIGATOR_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_ALLIGATOR_OutRange( const TA_ALLIGATOR_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_ALLIGATOR_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_ALLIGATOR_Advance( TA_ALLIGATOR_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_ALLIGATOR_Clone( const TA_ALLIGATOR_Stream *stream, TA_ALLIGATOR_Stream **clone );
+
+/*
  * TA_ALMA - Arnaud Legoux Moving Average
  * 
  * Input  = double
@@ -1094,10 +1216,10 @@ TA_LIB_API TA_RetCode TA_AO_Clone( const TA_AO_Stream *stream, TA_AO_Stream **cl
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInMAType:
@@ -1108,8 +1230,8 @@ TA_LIB_API TA_RetCode TA_AO_Clone( const TA_AO_Stream *stream, TA_AO_Stream **cl
 TA_LIB_API TA_RetCode TA_APO( int    startIdx,
                               int    endIdx,
                                          const double inReal[],
-                                         int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+                                         int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -1118,15 +1240,15 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_APO( int    startIdx,
                                 int    endIdx,
                                            const float  inReal[],
-                                           int           optInFastPeriod, /* From 2 to 100000 */
-                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInFastPeriod, /* From 2 to 10000 */
+                                           int           optInSlowPeriod, /* From 2 to 10000 */
                                            TA_MAType     optInMAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_APO_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_APO_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType );
 TA_LIB_API int TA_APO_DisplayShift( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -1886,7 +2008,7 @@ TA_LIB_API TA_RetCode TA_AVGPRICE_Clone( const TA_AVGPRICE_Stream *stream, TA_AV
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 2 to 100000)
+ * optInTimePeriod:(From 2 to 10000)
  *    Time period
  * 
  * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
@@ -1903,7 +2025,7 @@ TA_LIB_API TA_RetCode TA_AVGPRICE_Clone( const TA_AVGPRICE_Stream *stream, TA_AV
 TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
                                  int    endIdx,
                                             const double inReal[],
-                                            int           optInTimePeriod, /* From 2 to 100000 */
+                                            int           optInTimePeriod, /* From 2 to 10000 */
                                             double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             TA_MAType     optInMAType,
@@ -1916,7 +2038,7 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_BBANDS( int    startIdx,
                                    int    endIdx,
                                               const float  inReal[],
-                                              int           optInTimePeriod, /* From 2 to 100000 */
+                                              int           optInTimePeriod, /* From 2 to 10000 */
                                               double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               TA_MAType     optInMAType,
@@ -1926,7 +2048,7 @@ TA_LIB_API TA_RetCode TA_S_BBANDS( int    startIdx,
                                               double        outRealMiddleBand[],
                                               double        outRealLowerBand[] );
 
-TA_LIB_API int TA_BBANDS_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_BBANDS_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
                                             double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             TA_MAType     optInMAType );
@@ -1994,7 +2116,7 @@ TA_LIB_API TA_RetCode TA_BBANDS_Clone( const TA_BBANDS_Stream *stream, TA_BBANDS
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 2 to 100000)
+ * optInTimePeriod:(From 2 to 10000)
  *    Time period
  * 
  * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
@@ -2011,7 +2133,7 @@ TA_LIB_API TA_RetCode TA_BBANDS_Clone( const TA_BBANDS_Stream *stream, TA_BBANDS
 TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
                               int    endIdx,
                                          const double inReal[],
-                                         int           optInTimePeriod, /* From 2 to 100000 */
+                                         int           optInTimePeriod, /* From 2 to 10000 */
                                          double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          TA_MAType     optInMAType,
@@ -2022,7 +2144,7 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_BBW( int    startIdx,
                                 int    endIdx,
                                            const float  inReal[],
-                                           int           optInTimePeriod, /* From 2 to 100000 */
+                                           int           optInTimePeriod, /* From 2 to 10000 */
                                            double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            TA_MAType     optInMAType,
@@ -2030,7 +2152,7 @@ TA_LIB_API TA_RetCode TA_S_BBW( int    startIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_BBW_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_BBW_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
                                          double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          TA_MAType     optInMAType );
@@ -7597,6 +7719,105 @@ TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Advance( TA_CDLXSIDEGAP3METHODS_Str
 TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Clone( const TA_CDLXSIDEGAP3METHODS_Stream *stream, TA_CDLXSIDEGAP3METHODS_Stream **clone );
 
 /*
+ * TA_CE - Chandelier Exit
+ * 
+ * Input  = High, Low, Close
+ * Output = double, double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 100000)
+ *    ATR and extreme window
+ * 
+ * optInMultiplier:(From 0 to 30000000000000000000000000000000000000)
+ *    ATR multiplier
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_CE( int    startIdx,
+                             int    endIdx,
+                                        const double inHigh[],
+                                        const double inLow[],
+                                        const double inClose[],
+                                        int           optInTimePeriod, /* From 2 to 100000 */
+                                        double        optInMultiplier, /* From 0 to 30000000000000000000000000000000000000 */
+                                        int          *outBegIdx,
+                                        int          *outNBElement,
+                                        double        outRealLong[],
+                                        double        outRealShort[] );
+
+TA_LIB_API TA_RetCode TA_S_CE( int    startIdx,
+                               int    endIdx,
+                                          const float  inHigh[],
+                                          const float  inLow[],
+                                          const float  inClose[],
+                                          int           optInTimePeriod, /* From 2 to 100000 */
+                                          double        optInMultiplier, /* From 0 to 30000000000000000000000000000000000000 */
+                                          int          *outBegIdx,
+                                          int          *outNBElement,
+                                          double        outRealLong[],
+                                          double        outRealShort[] );
+
+TA_LIB_API int TA_CE_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+                                        double        optInMultiplier );  /* From 0 to 30000000000000000000000000000000000000 */
+TA_LIB_API int TA_CE_DisplayShift( int optInTimePeriod, double optInMultiplier, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_CE: incremental per-bar evaluation.
+ */
+typedef struct TA_CE_Stream TA_CE_Stream;
+
+TA_LIB_API TA_RetCode TA_CE_Open( TA_CE_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, double optInMultiplier, double *outRealLong, double *outRealShort );
+
+TA_LIB_API TA_RetCode TA_CE_Update( TA_CE_Stream *stream, double inHigh, double inLow, double inClose, double *outRealLong, double *outRealShort );
+
+TA_LIB_API TA_RetCode TA_CE_Peek( const TA_CE_Stream *stream, double inHigh, double inLow, double inClose, double *outRealLong, double *outRealShort );
+
+TA_LIB_API TA_RetCode TA_CE_Close( TA_CE_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_CE( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_CE_OpenAndFill( TA_CE_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, double optInMultiplier, int *outBegIdx, int *outNBElement, double outRealLong[], double outRealShort[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_CE_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_CE_Value( const TA_CE_Stream *stream, double *outRealLong, double *outRealShort );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_CE reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_CE_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_CE_OutRange( const TA_CE_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_CE_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_CE_Advance( TA_CE_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_CE_Clone( const TA_CE_Stream *stream, TA_CE_Stream **clone );
+
+/*
  * TA_CEIL - Vector Ceil
  * 
  * Input  = double
@@ -8661,6 +8882,93 @@ TA_LIB_API TA_RetCode TA_COSH_Advance( TA_COSH_Stream *stream );
  * The fork carries the value and the range verbatim.
  */
 TA_LIB_API TA_RetCode TA_COSH_Clone( const TA_COSH_Stream *stream, TA_COSH_Stream **clone );
+
+/*
+ * TA_CPR - Central Pivot Range
+ * 
+ * Input  = High, Low, Close
+ * Output = double, double, double
+ * 
+ */
+TA_LIB_API TA_RetCode TA_CPR( int    startIdx,
+                              int    endIdx,
+                                         const double inHigh[],
+                                         const double inLow[],
+                                         const double inClose[],
+                                         int          *outBegIdx,
+                                         int          *outNBElement,
+                                         double        outRealUpperBand[],
+                                         double        outRealMiddleBand[],
+                                         double        outRealLowerBand[] );
+
+TA_LIB_API TA_RetCode TA_S_CPR( int    startIdx,
+                                int    endIdx,
+                                           const float  inHigh[],
+                                           const float  inLow[],
+                                           const float  inClose[],
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outRealUpperBand[],
+                                           double        outRealMiddleBand[],
+                                           double        outRealLowerBand[] );
+
+TA_LIB_API int TA_CPR_Lookback( void );
+TA_LIB_API int TA_CPR_DisplayShift( int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_CPR: incremental per-bar evaluation.
+ */
+typedef struct TA_CPR_Stream TA_CPR_Stream;
+
+TA_LIB_API TA_RetCode TA_CPR_Open( TA_CPR_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_CPR_Update( TA_CPR_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_CPR_Peek( const TA_CPR_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_CPR_Close( TA_CPR_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_CPR( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_CPR_OpenAndFill( TA_CPR_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_CPR_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_CPR_Value( const TA_CPR_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_CPR reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_CPR_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_CPR_OutRange( const TA_CPR_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_CPR_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_CPR_Advance( TA_CPR_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_CPR_Clone( const TA_CPR_Stream *stream, TA_CPR_Stream **clone );
 
 /*
  * TA_CRSI - Connors Relative Strength Index
@@ -10542,6 +10850,127 @@ TA_LIB_API TA_RetCode TA_FRAMA_Advance( TA_FRAMA_Stream *stream );
 TA_LIB_API TA_RetCode TA_FRAMA_Clone( const TA_FRAMA_Stream *stream, TA_FRAMA_Stream **clone );
 
 /*
+ * TA_GATOR - Gator Oscillator
+ * 
+ * Input  = High, Low
+ * Output = double, double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInJawPeriod:(From 1 to 100000)
+ *    Time period for the jaw line
+ * 
+ * optInJawShift:(From 0 to 100000)
+ *    Bars ahead the jaw line is drawn
+ * 
+ * optInTeethPeriod:(From 1 to 100000)
+ *    Time period for the teeth line
+ * 
+ * optInTeethShift:(From 0 to 100000)
+ *    Bars ahead the teeth line is drawn
+ * 
+ * optInLipsPeriod:(From 1 to 100000)
+ *    Time period for the lips line
+ * 
+ * optInLipsShift:(From 0 to 100000)
+ *    Bars ahead the lips line is drawn
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_GATOR( int    startIdx,
+                                int    endIdx,
+                                           const double inHigh[],
+                                           const double inLow[],
+                                           int           optInJawPeriod, /* From 1 to 100000 */
+                                           int           optInJawShift, /* From 0 to 100000 */
+                                           int           optInTeethPeriod, /* From 1 to 100000 */
+                                           int           optInTeethShift, /* From 0 to 100000 */
+                                           int           optInLipsPeriod, /* From 1 to 100000 */
+                                           int           optInLipsShift, /* From 0 to 100000 */
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outUpper[],
+                                           double        outLower[] );
+
+TA_LIB_API TA_RetCode TA_S_GATOR( int    startIdx,
+                                  int    endIdx,
+                                             const float  inHigh[],
+                                             const float  inLow[],
+                                             int           optInJawPeriod, /* From 1 to 100000 */
+                                             int           optInJawShift, /* From 0 to 100000 */
+                                             int           optInTeethPeriod, /* From 1 to 100000 */
+                                             int           optInTeethShift, /* From 0 to 100000 */
+                                             int           optInLipsPeriod, /* From 1 to 100000 */
+                                             int           optInLipsShift, /* From 0 to 100000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outUpper[],
+                                             double        outLower[] );
+
+TA_LIB_API int TA_GATOR_Lookback( int           optInJawPeriod, /* From 1 to 100000 */
+                                           int           optInJawShift, /* From 0 to 100000 */
+                                           int           optInTeethPeriod, /* From 1 to 100000 */
+                                           int           optInTeethShift, /* From 0 to 100000 */
+                                           int           optInLipsPeriod, /* From 1 to 100000 */
+                                           int           optInLipsShift );  /* From 0 to 100000 */
+TA_LIB_API int TA_GATOR_DisplayShift( int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_GATOR: incremental per-bar evaluation.
+ */
+typedef struct TA_GATOR_Stream TA_GATOR_Stream;
+
+TA_LIB_API TA_RetCode TA_GATOR_Open( TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double *outUpper, double *outLower );
+
+TA_LIB_API TA_RetCode TA_GATOR_Update( TA_GATOR_Stream *stream, double inHigh, double inLow, double *outUpper, double *outLower );
+
+TA_LIB_API TA_RetCode TA_GATOR_Peek( const TA_GATOR_Stream *stream, double inHigh, double inLow, double *outUpper, double *outLower );
+
+TA_LIB_API TA_RetCode TA_GATOR_Close( TA_GATOR_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_GATOR( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_GATOR_OpenAndFill( TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_GATOR_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_GATOR_Value( const TA_GATOR_Stream *stream, double *outUpper, double *outLower );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_GATOR reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_GATOR_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_GATOR_OutRange( const TA_GATOR_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_GATOR_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_GATOR_Advance( TA_GATOR_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_GATOR_Clone( const TA_GATOR_Stream *stream, TA_GATOR_Stream **clone );
+
+/*
  * TA_HA - Heikin-Ashi Candles
  * 
  * Input  = Open, High, Low, Close
@@ -11681,13 +12110,13 @@ TA_LIB_API TA_RetCode TA_KC_Clone( const TA_KC_Stream *stream, TA_KC_Stream **cl
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInSlowK_Period:(From 1 to 100000)
+ * optInSlowK_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-K line. Usually set to 3
  * 
  * optInSlowK_MAType:
  *    Type of Moving Average for Slow-K
  * 
- * optInSlowD_Period:(From 1 to 100000)
+ * optInSlowD_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-D line
  * 
  * optInSlowD_MAType:
@@ -11701,9 +12130,9 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
                                          const double inLow[],
                                          const double inClose[],
                                          int           optInFastK_Period, /* From 1 to 100000 */
-                                         int           optInSlowK_Period, /* From 1 to 100000 */
+                                         int           optInSlowK_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowK_MAType,
-                                         int           optInSlowD_Period, /* From 1 to 100000 */
+                                         int           optInSlowD_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowD_MAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -11717,9 +12146,9 @@ TA_LIB_API TA_RetCode TA_S_KDJ( int    startIdx,
                                            const float  inLow[],
                                            const float  inClose[],
                                            int           optInFastK_Period, /* From 1 to 100000 */
-                                           int           optInSlowK_Period, /* From 1 to 100000 */
+                                           int           optInSlowK_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowK_MAType,
-                                           int           optInSlowD_Period, /* From 1 to 100000 */
+                                           int           optInSlowD_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowD_MAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
@@ -11728,9 +12157,9 @@ TA_LIB_API TA_RetCode TA_S_KDJ( int    startIdx,
                                            double        outJ[] );
 
 TA_LIB_API int TA_KDJ_Lookback( int           optInFastK_Period, /* From 1 to 100000 */
-                                         int           optInSlowK_Period, /* From 1 to 100000 */
+                                         int           optInSlowK_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowK_MAType,
-                                         int           optInSlowD_Period, /* From 1 to 100000 */
+                                         int           optInSlowD_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowD_MAType );
 TA_LIB_API int TA_KDJ_DisplayShift( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType, int outputIdx );
 
@@ -11945,19 +12374,19 @@ TA_LIB_API TA_RetCode TA_KST_Clone( const TA_KST_Stream *stream, TA_KST_Stream *
  * optInROC4Period:(From 1 to 100000)
  *    Rate-of-change period of leg 4
  * 
- * optInMA1Period:(From 1 to 100000)
+ * optInMA1Period:(From 1 to 10000)
  *    Smoothing period of leg 1
  * 
- * optInMA2Period:(From 1 to 100000)
+ * optInMA2Period:(From 1 to 10000)
  *    Smoothing period of leg 2
  * 
- * optInMA3Period:(From 1 to 100000)
+ * optInMA3Period:(From 1 to 10000)
  *    Smoothing period of leg 3
  * 
- * optInMA4Period:(From 1 to 100000)
+ * optInMA4Period:(From 1 to 10000)
  *    Smoothing period of leg 4
  * 
- * optInSignalPeriod:(From 1 to 100000)
+ * optInSignalPeriod:(From 1 to 10000)
  *    Smoothing period of the signal line
  * 
  * optInROCMAType:
@@ -11975,11 +12404,11 @@ TA_LIB_API TA_RetCode TA_KSTEXT( int    startIdx,
                                             int           optInROC2Period, /* From 1 to 100000 */
                                             int           optInROC3Period, /* From 1 to 100000 */
                                             int           optInROC4Period, /* From 1 to 100000 */
-                                            int           optInMA1Period, /* From 1 to 100000 */
-                                            int           optInMA2Period, /* From 1 to 100000 */
-                                            int           optInMA3Period, /* From 1 to 100000 */
-                                            int           optInMA4Period, /* From 1 to 100000 */
-                                            int           optInSignalPeriod, /* From 1 to 100000 */
+                                            int           optInMA1Period, /* From 1 to 10000 */
+                                            int           optInMA2Period, /* From 1 to 10000 */
+                                            int           optInMA3Period, /* From 1 to 10000 */
+                                            int           optInMA4Period, /* From 1 to 10000 */
+                                            int           optInSignalPeriod, /* From 1 to 10000 */
                                             TA_MAType     optInROCMAType,
                                             TA_MAType     optInSignalMAType,
                                             int          *outBegIdx,
@@ -11994,11 +12423,11 @@ TA_LIB_API TA_RetCode TA_S_KSTEXT( int    startIdx,
                                               int           optInROC2Period, /* From 1 to 100000 */
                                               int           optInROC3Period, /* From 1 to 100000 */
                                               int           optInROC4Period, /* From 1 to 100000 */
-                                              int           optInMA1Period, /* From 1 to 100000 */
-                                              int           optInMA2Period, /* From 1 to 100000 */
-                                              int           optInMA3Period, /* From 1 to 100000 */
-                                              int           optInMA4Period, /* From 1 to 100000 */
-                                              int           optInSignalPeriod, /* From 1 to 100000 */
+                                              int           optInMA1Period, /* From 1 to 10000 */
+                                              int           optInMA2Period, /* From 1 to 10000 */
+                                              int           optInMA3Period, /* From 1 to 10000 */
+                                              int           optInMA4Period, /* From 1 to 10000 */
+                                              int           optInSignalPeriod, /* From 1 to 10000 */
                                               TA_MAType     optInROCMAType,
                                               TA_MAType     optInSignalMAType,
                                               int          *outBegIdx,
@@ -12010,11 +12439,11 @@ TA_LIB_API int TA_KSTEXT_Lookback( int           optInROC1Period, /* From 1 to 1
                                             int           optInROC2Period, /* From 1 to 100000 */
                                             int           optInROC3Period, /* From 1 to 100000 */
                                             int           optInROC4Period, /* From 1 to 100000 */
-                                            int           optInMA1Period, /* From 1 to 100000 */
-                                            int           optInMA2Period, /* From 1 to 100000 */
-                                            int           optInMA3Period, /* From 1 to 100000 */
-                                            int           optInMA4Period, /* From 1 to 100000 */
-                                            int           optInSignalPeriod, /* From 1 to 100000 */
+                                            int           optInMA1Period, /* From 1 to 10000 */
+                                            int           optInMA2Period, /* From 1 to 10000 */
+                                            int           optInMA3Period, /* From 1 to 10000 */
+                                            int           optInMA4Period, /* From 1 to 10000 */
+                                            int           optInSignalPeriod, /* From 1 to 10000 */
                                             TA_MAType     optInROCMAType,
                                             TA_MAType     optInSignalMAType );
 TA_LIB_API int TA_KSTEXT_DisplayShift( int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, TA_MAType optInROCMAType, TA_MAType optInSignalMAType, int outputIdx );
@@ -12781,7 +13210,7 @@ TA_LIB_API TA_RetCode TA_LOG10_Clone( const TA_LOG10_Stream *stream, TA_LOG10_St
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 1 to 100000)
+ * optInTimePeriod:(From 1 to 10000)
  *    Time period
  * 
  * optInMAType:
@@ -12792,7 +13221,7 @@ TA_LIB_API TA_RetCode TA_LOG10_Clone( const TA_LOG10_Stream *stream, TA_LOG10_St
 TA_LIB_API TA_RetCode TA_MA( int    startIdx,
                              int    endIdx,
                                         const double inReal[],
-                                        int           optInTimePeriod, /* From 1 to 100000 */
+                                        int           optInTimePeriod, /* From 1 to 10000 */
                                         TA_MAType     optInMAType,
                                         int          *outBegIdx,
                                         int          *outNBElement,
@@ -12801,13 +13230,13 @@ TA_LIB_API TA_RetCode TA_MA( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_MA( int    startIdx,
                                int    endIdx,
                                           const float  inReal[],
-                                          int           optInTimePeriod, /* From 1 to 100000 */
+                                          int           optInTimePeriod, /* From 1 to 10000 */
                                           TA_MAType     optInMAType,
                                           int          *outBegIdx,
                                           int          *outNBElement,
                                           double        outReal[] );
 
-TA_LIB_API int TA_MA_Lookback( int           optInTimePeriod, /* From 1 to 100000 */
+TA_LIB_API int TA_MA_Lookback( int           optInTimePeriod, /* From 1 to 10000 */
                                         TA_MAType     optInMAType );
 TA_LIB_API int TA_MA_DisplayShift( int optInTimePeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -12976,19 +13405,19 @@ TA_LIB_API TA_RetCode TA_MACD_Clone( const TA_MACD_Stream *stream, TA_MACD_Strea
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
  * optInFastMAType:
  *    Type of Moving Average for fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInSlowMAType:
  *    Type of Moving Average for slow MA
  * 
- * optInSignalPeriod:(From 1 to 100000)
+ * optInSignalPeriod:(From 1 to 10000)
  *    Smoothing for the signal line (period length)
  * 
  * optInSignalMAType:
@@ -12999,11 +13428,11 @@ TA_LIB_API TA_RetCode TA_MACD_Clone( const TA_MACD_Stream *stream, TA_MACD_Strea
 TA_LIB_API TA_RetCode TA_MACDEXT( int    startIdx,
                                   int    endIdx,
                                              const double inReal[],
-                                             int           optInFastPeriod, /* From 2 to 100000 */
+                                             int           optInFastPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInFastMAType,
-                                             int           optInSlowPeriod, /* From 2 to 100000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInSlowMAType,
-                                             int           optInSignalPeriod, /* From 1 to 100000 */
+                                             int           optInSignalPeriod, /* From 1 to 10000 */
                                              TA_MAType     optInSignalMAType,
                                              int          *outBegIdx,
                                              int          *outNBElement,
@@ -13014,11 +13443,11 @@ TA_LIB_API TA_RetCode TA_MACDEXT( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_MACDEXT( int    startIdx,
                                     int    endIdx,
                                                const float  inReal[],
-                                               int           optInFastPeriod, /* From 2 to 100000 */
+                                               int           optInFastPeriod, /* From 2 to 10000 */
                                                TA_MAType     optInFastMAType,
-                                               int           optInSlowPeriod, /* From 2 to 100000 */
+                                               int           optInSlowPeriod, /* From 2 to 10000 */
                                                TA_MAType     optInSlowMAType,
-                                               int           optInSignalPeriod, /* From 1 to 100000 */
+                                               int           optInSignalPeriod, /* From 1 to 10000 */
                                                TA_MAType     optInSignalMAType,
                                                int          *outBegIdx,
                                                int          *outNBElement,
@@ -13026,11 +13455,11 @@ TA_LIB_API TA_RetCode TA_S_MACDEXT( int    startIdx,
                                                double        outMACDSignal[],
                                                double        outMACDHist[] );
 
-TA_LIB_API int TA_MACDEXT_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_MACDEXT_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInFastMAType,
-                                             int           optInSlowPeriod, /* From 2 to 100000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInSlowMAType,
-                                             int           optInSignalPeriod, /* From 1 to 100000 */
+                                             int           optInSignalPeriod, /* From 1 to 10000 */
                                              TA_MAType     optInSignalMAType );
 TA_LIB_API int TA_MACDEXT_DisplayShift( int optInFastPeriod, TA_MAType optInFastMAType, int optInSlowPeriod, TA_MAType optInSlowMAType, int optInSignalPeriod, TA_MAType optInSignalMAType, int outputIdx );
 
@@ -13178,6 +13607,221 @@ TA_LIB_API TA_RetCode TA_MACDFIX_Advance( TA_MACDFIX_Stream *stream );
  * The fork carries the value and the range verbatim.
  */
 TA_LIB_API TA_RetCode TA_MACDFIX_Clone( const TA_MACDFIX_Stream *stream, TA_MACDFIX_Stream **clone );
+
+/*
+ * TA_MACDV - MACD-V, Volatility Normalised Momentum
+ * 
+ * Input  = High, Low, Close
+ * Output = double, double, double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInFastPeriod:(From 2 to 100000)
+ *    Period of the fast MA
+ * 
+ * optInSlowPeriod:(From 2 to 100000)
+ *    Period of the slow MA and of the ATR
+ * 
+ * optInSignalPeriod:(From 1 to 100000)
+ *    Smoothing for the signal line (period length)
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_MACDV( int    startIdx,
+                                int    endIdx,
+                                           const double inHigh[],
+                                           const double inLow[],
+                                           const double inClose[],
+                                           int           optInFastPeriod, /* From 2 to 100000 */
+                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInSignalPeriod, /* From 1 to 100000 */
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outMACDV[],
+                                           double        outMACDVSignal[],
+                                           double        outMACDVHist[] );
+
+TA_LIB_API TA_RetCode TA_S_MACDV( int    startIdx,
+                                  int    endIdx,
+                                             const float  inHigh[],
+                                             const float  inLow[],
+                                             const float  inClose[],
+                                             int           optInFastPeriod, /* From 2 to 100000 */
+                                             int           optInSlowPeriod, /* From 2 to 100000 */
+                                             int           optInSignalPeriod, /* From 1 to 100000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outMACDV[],
+                                             double        outMACDVSignal[],
+                                             double        outMACDVHist[] );
+
+TA_LIB_API int TA_MACDV_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
+                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInSignalPeriod );  /* From 1 to 100000 */
+TA_LIB_API int TA_MACDV_DisplayShift( int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_MACDV: incremental per-bar evaluation.
+ */
+typedef struct TA_MACDV_Stream TA_MACDV_Stream;
+
+TA_LIB_API TA_RetCode TA_MACDV_Open( TA_MACDV_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double *outMACDV, double *outMACDVSignal, double *outMACDVHist );
+
+TA_LIB_API TA_RetCode TA_MACDV_Update( TA_MACDV_Stream *stream, double inHigh, double inLow, double inClose, double *outMACDV, double *outMACDVSignal, double *outMACDVHist );
+
+TA_LIB_API TA_RetCode TA_MACDV_Peek( const TA_MACDV_Stream *stream, double inHigh, double inLow, double inClose, double *outMACDV, double *outMACDVSignal, double *outMACDVHist );
+
+TA_LIB_API TA_RetCode TA_MACDV_Close( TA_MACDV_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_MACDV( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_MACDV_OpenAndFill( TA_MACDV_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_MACDV_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_MACDV_Value( const TA_MACDV_Stream *stream, double *outMACDV, double *outMACDVSignal, double *outMACDVHist );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_MACDV reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_MACDV_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_MACDV_OutRange( const TA_MACDV_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_MACDV_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_MACDV_Advance( TA_MACDV_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_MACDV_Clone( const TA_MACDV_Stream *stream, TA_MACDV_Stream **clone );
+
+/*
+ * TA_MAENV - Moving Average Envelope
+ * 
+ * Input  = double
+ * Output = double, double, double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 1 to 10000)
+ *    Time period
+ * 
+ * optInPercentUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Percent of the moving average added to form the upper band
+ * 
+ * optInPercentDn:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Percent of the moving average subtracted to form the lower band
+ * 
+ * optInMAType:
+ *    Type of Moving Average
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_MAENV( int    startIdx,
+                                int    endIdx,
+                                           const double inReal[],
+                                           int           optInTimePeriod, /* From 1 to 10000 */
+                                           double        optInPercentUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                           double        optInPercentDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                           TA_MAType     optInMAType,
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outRealUpperBand[],
+                                           double        outRealMiddleBand[],
+                                           double        outRealLowerBand[] );
+
+TA_LIB_API TA_RetCode TA_S_MAENV( int    startIdx,
+                                  int    endIdx,
+                                             const float  inReal[],
+                                             int           optInTimePeriod, /* From 1 to 10000 */
+                                             double        optInPercentUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                             double        optInPercentDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                             TA_MAType     optInMAType,
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outRealUpperBand[],
+                                             double        outRealMiddleBand[],
+                                             double        outRealLowerBand[] );
+
+TA_LIB_API int TA_MAENV_Lookback( int           optInTimePeriod, /* From 1 to 10000 */
+                                           double        optInPercentUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                           double        optInPercentDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                           TA_MAType     optInMAType );
+TA_LIB_API int TA_MAENV_DisplayShift( int optInTimePeriod, double optInPercentUp, double optInPercentDn, TA_MAType optInMAType, int outputIdx );
+
+
+/*
+ * Streaming API for TA_MAENV: incremental per-bar evaluation.
+ */
+typedef struct TA_MAENV_Stream TA_MAENV_Stream;
+
+TA_LIB_API TA_RetCode TA_MAENV_Open( TA_MAENV_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInPercentUp, double optInPercentDn, TA_MAType optInMAType, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_MAENV_Update( TA_MAENV_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_MAENV_Peek( const TA_MAENV_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_MAENV_Close( TA_MAENV_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_MAENV( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_MAENV_OpenAndFill( TA_MAENV_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInPercentUp, double optInPercentDn, TA_MAType optInMAType, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_MAENV_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_MAENV_Value( const TA_MAENV_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_MAENV reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_MAENV_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_MAENV_OutRange( const TA_MAENV_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_MAENV_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_MAENV_Advance( TA_MAENV_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_MAENV_Clone( const TA_MAENV_Stream *stream, TA_MAENV_Stream **clone );
 
 /*
  * TA_MAMA - MESA Adaptive Moving Average
@@ -15211,7 +15855,7 @@ TA_LIB_API TA_RetCode TA_OBV_Clone( const TA_OBV_Stream *stream, TA_OBV_Stream *
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 2 to 100000)
+ * optInTimePeriod:(From 2 to 10000)
  *    Time period
  * 
  * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
@@ -15228,7 +15872,7 @@ TA_LIB_API TA_RetCode TA_OBV_Clone( const TA_OBV_Stream *stream, TA_OBV_Stream *
 TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
                                    int    endIdx,
                                               const double inReal[],
-                                              int           optInTimePeriod, /* From 2 to 100000 */
+                                              int           optInTimePeriod, /* From 2 to 10000 */
                                               double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               TA_MAType     optInMAType,
@@ -15239,7 +15883,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_PERCENTB( int    startIdx,
                                      int    endIdx,
                                                 const float  inReal[],
-                                                int           optInTimePeriod, /* From 2 to 100000 */
+                                                int           optInTimePeriod, /* From 2 to 10000 */
                                                 double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                                 double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                                 TA_MAType     optInMAType,
@@ -15247,7 +15891,7 @@ TA_LIB_API TA_RetCode TA_S_PERCENTB( int    startIdx,
                                                 int          *outNBElement,
                                                 double        outReal[] );
 
-TA_LIB_API int TA_PERCENTB_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_PERCENTB_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
                                               double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               TA_MAType     optInMAType );
@@ -15675,10 +16319,10 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Clone( const TA_PLUS_DM_Stream *stream, TA_PLUS
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInMAType:
@@ -15689,8 +16333,8 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Clone( const TA_PLUS_DM_Stream *stream, TA_PLUS
 TA_LIB_API TA_RetCode TA_PPO( int    startIdx,
                               int    endIdx,
                                          const double inReal[],
-                                         int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+                                         int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -15699,15 +16343,15 @@ TA_LIB_API TA_RetCode TA_PPO( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_PPO( int    startIdx,
                                 int    endIdx,
                                            const float  inReal[],
-                                           int           optInFastPeriod, /* From 2 to 100000 */
-                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInFastPeriod, /* From 2 to 10000 */
+                                           int           optInSlowPeriod, /* From 2 to 10000 */
                                            TA_MAType     optInMAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_PPO_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_PPO_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType );
 TA_LIB_API int TA_PPO_DisplayShift( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -15863,6 +16507,93 @@ TA_LIB_API TA_RetCode TA_PSO_Advance( TA_PSO_Stream *stream );
 TA_LIB_API TA_RetCode TA_PSO_Clone( const TA_PSO_Stream *stream, TA_PSO_Stream **clone );
 
 /*
+ * TA_PSY - Psychological Line
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 1 to 100000)
+ *    Time period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_PSY( int    startIdx,
+                              int    endIdx,
+                                         const double inReal[],
+                                         int           optInTimePeriod, /* From 1 to 100000 */
+                                         int          *outBegIdx,
+                                         int          *outNBElement,
+                                         double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_PSY( int    startIdx,
+                                int    endIdx,
+                                           const float  inReal[],
+                                           int           optInTimePeriod, /* From 1 to 100000 */
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outReal[] );
+
+TA_LIB_API int TA_PSY_Lookback( int           optInTimePeriod );  /* From 1 to 100000 */
+TA_LIB_API int TA_PSY_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_PSY: incremental per-bar evaluation.
+ */
+typedef struct TA_PSY_Stream TA_PSY_Stream;
+
+TA_LIB_API TA_RetCode TA_PSY_Open( TA_PSY_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_PSY_Update( TA_PSY_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_PSY_Peek( const TA_PSY_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_PSY_Close( TA_PSY_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_PSY( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_PSY_OpenAndFill( TA_PSY_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_PSY_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_PSY_Value( const TA_PSY_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_PSY reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_PSY_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_PSY_OutRange( const TA_PSY_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_PSY_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_PSY_Advance( TA_PSY_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_PSY_Clone( const TA_PSY_Stream *stream, TA_PSY_Stream **clone );
+
+/*
  * TA_PVI - Positive Volume Index
  * 
  * Input  = Close, Volume
@@ -15951,10 +16682,10 @@ TA_LIB_API TA_RetCode TA_PVI_Clone( const TA_PVI_Stream *stream, TA_PVI_Stream *
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInMAType:
@@ -15965,8 +16696,8 @@ TA_LIB_API TA_RetCode TA_PVI_Clone( const TA_PVI_Stream *stream, TA_PVI_Stream *
 TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
                               int    endIdx,
                                          const double inVolume[],
-                                         int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+                                         int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -15975,15 +16706,15 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_PVO( int    startIdx,
                                 int    endIdx,
                                            const float  inVolume[],
-                                           int           optInFastPeriod, /* From 2 to 100000 */
-                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInFastPeriod, /* From 2 to 10000 */
+                                           int           optInSlowPeriod, /* From 2 to 10000 */
                                            TA_MAType     optInMAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_PVO_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_PVO_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType );
 TA_LIB_API int TA_PVO_DisplayShift( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -17334,6 +18065,105 @@ TA_LIB_API TA_RetCode TA_SAREXT_Advance( TA_SAREXT_Stream *stream );
 TA_LIB_API TA_RetCode TA_SAREXT_Clone( const TA_SAREXT_Stream *stream, TA_SAREXT_Stream **clone );
 
 /*
+ * TA_SHARPE - Rolling Sharpe Ratio
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 100000)
+ *    Number of returns in the window
+ * 
+ * optInRiskFreeRate:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Risk-free return per bar
+ * 
+ * optInAnnualization:(From 0 to 30000000000000000000000000000000000000)
+ *    Bars per year
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_SHARPE( int    startIdx,
+                                 int    endIdx,
+                                            const double inReal[],
+                                            int           optInTimePeriod, /* From 2 to 100000 */
+                                            double        optInRiskFreeRate, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                            double        optInAnnualization, /* From 0 to 30000000000000000000000000000000000000 */
+                                            int          *outBegIdx,
+                                            int          *outNBElement,
+                                            double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_SHARPE( int    startIdx,
+                                   int    endIdx,
+                                              const float  inReal[],
+                                              int           optInTimePeriod, /* From 2 to 100000 */
+                                              double        optInRiskFreeRate, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                              double        optInAnnualization, /* From 0 to 30000000000000000000000000000000000000 */
+                                              int          *outBegIdx,
+                                              int          *outNBElement,
+                                              double        outReal[] );
+
+TA_LIB_API int TA_SHARPE_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+                                            double        optInRiskFreeRate, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                            double        optInAnnualization );  /* From 0 to 30000000000000000000000000000000000000 */
+TA_LIB_API int TA_SHARPE_DisplayShift( int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_SHARPE: incremental per-bar evaluation.
+ */
+typedef struct TA_SHARPE_Stream TA_SHARPE_Stream;
+
+TA_LIB_API TA_RetCode TA_SHARPE_Open( TA_SHARPE_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SHARPE_Update( TA_SHARPE_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SHARPE_Peek( const TA_SHARPE_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SHARPE_Close( TA_SHARPE_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_SHARPE( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_SHARPE_OpenAndFill( TA_SHARPE_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_SHARPE_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_SHARPE_Value( const TA_SHARPE_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_SHARPE reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_SHARPE_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_SHARPE_OutRange( const TA_SHARPE_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_SHARPE_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_SHARPE_Advance( TA_SHARPE_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_SHARPE_Clone( const TA_SHARPE_Stream *stream, TA_SHARPE_Stream **clone );
+
+/*
  * TA_SI - Wilder Swing Index
  * 
  * Input  = Open, High, Low, Close
@@ -17585,6 +18415,93 @@ TA_LIB_API TA_RetCode TA_SINH_Advance( TA_SINH_Stream *stream );
 TA_LIB_API TA_RetCode TA_SINH_Clone( const TA_SINH_Stream *stream, TA_SINH_Stream **clone );
 
 /*
+ * TA_SKEW - Rolling Skewness
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 3 to 100000)
+ *    Time period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_SKEW( int    startIdx,
+                               int    endIdx,
+                                          const double inReal[],
+                                          int           optInTimePeriod, /* From 3 to 100000 */
+                                          int          *outBegIdx,
+                                          int          *outNBElement,
+                                          double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_SKEW( int    startIdx,
+                                 int    endIdx,
+                                            const float  inReal[],
+                                            int           optInTimePeriod, /* From 3 to 100000 */
+                                            int          *outBegIdx,
+                                            int          *outNBElement,
+                                            double        outReal[] );
+
+TA_LIB_API int TA_SKEW_Lookback( int           optInTimePeriod );  /* From 3 to 100000 */
+TA_LIB_API int TA_SKEW_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_SKEW: incremental per-bar evaluation.
+ */
+typedef struct TA_SKEW_Stream TA_SKEW_Stream;
+
+TA_LIB_API TA_RetCode TA_SKEW_Open( TA_SKEW_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SKEW_Update( TA_SKEW_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SKEW_Peek( const TA_SKEW_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SKEW_Close( TA_SKEW_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_SKEW( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_SKEW_OpenAndFill( TA_SKEW_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_SKEW_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_SKEW_Value( const TA_SKEW_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_SKEW reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_SKEW_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_SKEW_OutRange( const TA_SKEW_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_SKEW_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_SKEW_Advance( TA_SKEW_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_SKEW_Clone( const TA_SKEW_Stream *stream, TA_SKEW_Stream **clone );
+
+/*
  * TA_SMA - Simple Moving Average
  * 
  * Input  = double
@@ -17781,6 +18698,105 @@ TA_LIB_API TA_RetCode TA_SMI_Advance( TA_SMI_Stream *stream );
  * The fork carries the value and the range verbatim.
  */
 TA_LIB_API TA_RetCode TA_SMI_Clone( const TA_SMI_Stream *stream, TA_SMI_Stream **clone );
+
+/*
+ * TA_SORTINO - Rolling Sortino Ratio
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 100000)
+ *    Number of returns in the window
+ * 
+ * optInMAR:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Minimum acceptable return per bar
+ * 
+ * optInAnnualization:(From 0 to 30000000000000000000000000000000000000)
+ *    Bars per year
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_SORTINO( int    startIdx,
+                                  int    endIdx,
+                                             const double inReal[],
+                                             int           optInTimePeriod, /* From 2 to 100000 */
+                                             double        optInMAR, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                             double        optInAnnualization, /* From 0 to 30000000000000000000000000000000000000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_SORTINO( int    startIdx,
+                                    int    endIdx,
+                                               const float  inReal[],
+                                               int           optInTimePeriod, /* From 2 to 100000 */
+                                               double        optInMAR, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                               double        optInAnnualization, /* From 0 to 30000000000000000000000000000000000000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outReal[] );
+
+TA_LIB_API int TA_SORTINO_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+                                             double        optInMAR, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                             double        optInAnnualization );  /* From 0 to 30000000000000000000000000000000000000 */
+TA_LIB_API int TA_SORTINO_DisplayShift( int optInTimePeriod, double optInMAR, double optInAnnualization, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_SORTINO: incremental per-bar evaluation.
+ */
+typedef struct TA_SORTINO_Stream TA_SORTINO_Stream;
+
+TA_LIB_API TA_RetCode TA_SORTINO_Open( TA_SORTINO_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInMAR, double optInAnnualization, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SORTINO_Update( TA_SORTINO_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SORTINO_Peek( const TA_SORTINO_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SORTINO_Close( TA_SORTINO_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_SORTINO( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_SORTINO_OpenAndFill( TA_SORTINO_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInMAR, double optInAnnualization, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_SORTINO_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_SORTINO_Value( const TA_SORTINO_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_SORTINO reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_SORTINO_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_SORTINO_OutRange( const TA_SORTINO_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_SORTINO_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_SORTINO_Advance( TA_SORTINO_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_SORTINO_Clone( const TA_SORTINO_Stream *stream, TA_SORTINO_Stream **clone );
 
 /*
  * TA_SQRT - Vector Square Root
@@ -17985,6 +19001,93 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Advance( TA_SQZMOM_Stream *stream );
 TA_LIB_API TA_RetCode TA_SQZMOM_Clone( const TA_SQZMOM_Stream *stream, TA_SQZMOM_Stream **clone );
 
 /*
+ * TA_SSF - Ehlers SuperSmoother Filter
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 1 to 10000)
+ *    Critical period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_SSF( int    startIdx,
+                              int    endIdx,
+                                         const double inReal[],
+                                         int           optInTimePeriod, /* From 1 to 10000 */
+                                         int          *outBegIdx,
+                                         int          *outNBElement,
+                                         double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_SSF( int    startIdx,
+                                int    endIdx,
+                                           const float  inReal[],
+                                           int           optInTimePeriod, /* From 1 to 10000 */
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outReal[] );
+
+TA_LIB_API int TA_SSF_Lookback( int           optInTimePeriod );  /* From 1 to 10000 */
+TA_LIB_API int TA_SSF_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_SSF: incremental per-bar evaluation.
+ */
+typedef struct TA_SSF_Stream TA_SSF_Stream;
+
+TA_LIB_API TA_RetCode TA_SSF_Open( TA_SSF_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SSF_Update( TA_SSF_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SSF_Peek( const TA_SSF_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SSF_Close( TA_SSF_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_SSF( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_SSF_OpenAndFill( TA_SSF_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_SSF_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_SSF_Value( const TA_SSF_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_SSF reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_SSF_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_SSF_OutRange( const TA_SSF_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_SSF_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_SSF_Advance( TA_SSF_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_SSF_Clone( const TA_SSF_Stream *stream, TA_SSF_Stream **clone );
+
+/*
  * TA_STC - Schaff Trend Cycle
  * 
  * Input  = double
@@ -18187,13 +19290,13 @@ TA_LIB_API TA_RetCode TA_STDDEV_Clone( const TA_STDDEV_Stream *stream, TA_STDDEV
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInSlowK_Period:(From 1 to 100000)
+ * optInSlowK_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-K line. Usually set to 3
  * 
  * optInSlowK_MAType:
  *    Type of Moving Average for Slow-K
  * 
- * optInSlowD_Period:(From 1 to 100000)
+ * optInSlowD_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-D line
  * 
  * optInSlowD_MAType:
@@ -18207,9 +19310,9 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
                                            const double inLow[],
                                            const double inClose[],
                                            int           optInFastK_Period, /* From 1 to 100000 */
-                                           int           optInSlowK_Period, /* From 1 to 100000 */
+                                           int           optInSlowK_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowK_MAType,
-                                           int           optInSlowD_Period, /* From 1 to 100000 */
+                                           int           optInSlowD_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowD_MAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
@@ -18222,9 +19325,9 @@ TA_LIB_API TA_RetCode TA_S_STOCH( int    startIdx,
                                              const float  inLow[],
                                              const float  inClose[],
                                              int           optInFastK_Period, /* From 1 to 100000 */
-                                             int           optInSlowK_Period, /* From 1 to 100000 */
+                                             int           optInSlowK_Period, /* From 1 to 10000 */
                                              TA_MAType     optInSlowK_MAType,
-                                             int           optInSlowD_Period, /* From 1 to 100000 */
+                                             int           optInSlowD_Period, /* From 1 to 10000 */
                                              TA_MAType     optInSlowD_MAType,
                                              int          *outBegIdx,
                                              int          *outNBElement,
@@ -18232,9 +19335,9 @@ TA_LIB_API TA_RetCode TA_S_STOCH( int    startIdx,
                                              double        outSlowD[] );
 
 TA_LIB_API int TA_STOCH_Lookback( int           optInFastK_Period, /* From 1 to 100000 */
-                                           int           optInSlowK_Period, /* From 1 to 100000 */
+                                           int           optInSlowK_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowK_MAType,
-                                           int           optInSlowD_Period, /* From 1 to 100000 */
+                                           int           optInSlowD_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowD_MAType );
 TA_LIB_API int TA_STOCH_DisplayShift( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType, int outputIdx );
 
@@ -18303,7 +19406,7 @@ TA_LIB_API TA_RetCode TA_STOCH_Clone( const TA_STOCH_Stream *stream, TA_STOCH_St
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInFastD_Period:(From 1 to 100000)
+ * optInFastD_Period:(From 1 to 10000)
  *    Smoothing for making the Fast-D line. Usually set to 3
  * 
  * optInFastD_MAType:
@@ -18317,7 +19420,7 @@ TA_LIB_API TA_RetCode TA_STOCHF( int    startIdx,
                                             const double inLow[],
                                             const double inClose[],
                                             int           optInFastK_Period, /* From 1 to 100000 */
-                                            int           optInFastD_Period, /* From 1 to 100000 */
+                                            int           optInFastD_Period, /* From 1 to 10000 */
                                             TA_MAType     optInFastD_MAType,
                                             int          *outBegIdx,
                                             int          *outNBElement,
@@ -18330,7 +19433,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHF( int    startIdx,
                                               const float  inLow[],
                                               const float  inClose[],
                                               int           optInFastK_Period, /* From 1 to 100000 */
-                                              int           optInFastD_Period, /* From 1 to 100000 */
+                                              int           optInFastD_Period, /* From 1 to 10000 */
                                               TA_MAType     optInFastD_MAType,
                                               int          *outBegIdx,
                                               int          *outNBElement,
@@ -18338,7 +19441,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHF( int    startIdx,
                                               double        outFastD[] );
 
 TA_LIB_API int TA_STOCHF_Lookback( int           optInFastK_Period, /* From 1 to 100000 */
-                                            int           optInFastD_Period, /* From 1 to 100000 */
+                                            int           optInFastD_Period, /* From 1 to 10000 */
                                             TA_MAType     optInFastD_MAType );
 TA_LIB_API int TA_STOCHF_DisplayShift( int optInFastK_Period, int optInFastD_Period, TA_MAType optInFastD_MAType, int outputIdx );
 
@@ -18410,7 +19513,7 @@ TA_LIB_API TA_RetCode TA_STOCHF_Clone( const TA_STOCHF_Stream *stream, TA_STOCHF
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInFastD_Period:(From 1 to 100000)
+ * optInFastD_Period:(From 1 to 10000)
  *    Smoothing for making the Fast-D line. Usually set to 3
  * 
  * optInFastD_MAType:
@@ -18423,7 +19526,7 @@ TA_LIB_API TA_RetCode TA_STOCHRSI( int    startIdx,
                                               const double inReal[],
                                               int           optInTimePeriod, /* From 2 to 100000 */
                                               int           optInFastK_Period, /* From 1 to 100000 */
-                                              int           optInFastD_Period, /* From 1 to 100000 */
+                                              int           optInFastD_Period, /* From 1 to 10000 */
                                               TA_MAType     optInFastD_MAType,
                                               int          *outBegIdx,
                                               int          *outNBElement,
@@ -18435,7 +19538,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHRSI( int    startIdx,
                                                 const float  inReal[],
                                                 int           optInTimePeriod, /* From 2 to 100000 */
                                                 int           optInFastK_Period, /* From 1 to 100000 */
-                                                int           optInFastD_Period, /* From 1 to 100000 */
+                                                int           optInFastD_Period, /* From 1 to 10000 */
                                                 TA_MAType     optInFastD_MAType,
                                                 int          *outBegIdx,
                                                 int          *outNBElement,
@@ -18444,7 +19547,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHRSI( int    startIdx,
 
 TA_LIB_API int TA_STOCHRSI_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
                                               int           optInFastK_Period, /* From 1 to 100000 */
-                                              int           optInFastD_Period, /* From 1 to 100000 */
+                                              int           optInFastD_Period, /* From 1 to 10000 */
                                               TA_MAType     optInFastD_MAType );
 TA_LIB_API int TA_STOCHRSI_DisplayShift( int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, TA_MAType optInFastD_MAType, int outputIdx );
 
@@ -20069,6 +21172,180 @@ TA_LIB_API TA_RetCode TA_TYPPRICE_Advance( TA_TYPPRICE_Stream *stream );
 TA_LIB_API TA_RetCode TA_TYPPRICE_Clone( const TA_TYPPRICE_Stream *stream, TA_TYPPRICE_Stream **clone );
 
 /*
+ * TA_ULCER - Ulcer Index
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 10000)
+ *    Time period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_ULCER( int    startIdx,
+                                int    endIdx,
+                                           const double inReal[],
+                                           int           optInTimePeriod, /* From 2 to 10000 */
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_ULCER( int    startIdx,
+                                  int    endIdx,
+                                             const float  inReal[],
+                                             int           optInTimePeriod, /* From 2 to 10000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API int TA_ULCER_Lookback( int           optInTimePeriod );  /* From 2 to 10000 */
+TA_LIB_API int TA_ULCER_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_ULCER: incremental per-bar evaluation.
+ */
+typedef struct TA_ULCER_Stream TA_ULCER_Stream;
+
+TA_LIB_API TA_RetCode TA_ULCER_Open( TA_ULCER_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ULCER_Update( TA_ULCER_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ULCER_Peek( const TA_ULCER_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ULCER_Close( TA_ULCER_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_ULCER( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_ULCER_OpenAndFill( TA_ULCER_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_ULCER_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_Value( const TA_ULCER_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_ULCER reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_ULCER_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_OutRange( const TA_ULCER_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_ULCER_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_Advance( TA_ULCER_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_Clone( const TA_ULCER_Stream *stream, TA_ULCER_Stream **clone );
+
+/*
+ * TA_ULCER_ROLL - Ulcer Index, rolling high
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 10000)
+ *    Time period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_ULCER_ROLL( int    startIdx,
+                                     int    endIdx,
+                                                const double inReal[],
+                                                int           optInTimePeriod, /* From 2 to 10000 */
+                                                int          *outBegIdx,
+                                                int          *outNBElement,
+                                                double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_ULCER_ROLL( int    startIdx,
+                                       int    endIdx,
+                                                  const float  inReal[],
+                                                  int           optInTimePeriod, /* From 2 to 10000 */
+                                                  int          *outBegIdx,
+                                                  int          *outNBElement,
+                                                  double        outReal[] );
+
+TA_LIB_API int TA_ULCER_ROLL_Lookback( int           optInTimePeriod );  /* From 2 to 10000 */
+TA_LIB_API int TA_ULCER_ROLL_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_ULCER_ROLL: incremental per-bar evaluation.
+ */
+typedef struct TA_ULCER_ROLL_Stream TA_ULCER_ROLL_Stream;
+
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_Open( TA_ULCER_ROLL_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_Update( TA_ULCER_ROLL_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_Peek( const TA_ULCER_ROLL_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_Close( TA_ULCER_ROLL_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_ULCER_ROLL( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_OpenAndFill( TA_ULCER_ROLL_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_ULCER_ROLL_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_Value( const TA_ULCER_ROLL_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_ULCER_ROLL reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_ULCER_ROLL_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_OutRange( const TA_ULCER_ROLL_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_ULCER_ROLL_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_Advance( TA_ULCER_ROLL_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_Clone( const TA_ULCER_ROLL_Stream *stream, TA_ULCER_ROLL_Stream **clone );
+
+/*
  * TA_ULTOSC - Ultimate Oscillator
  * 
  * Input  = High, Low, Close
@@ -21370,10 +22647,24 @@ TA_LIB_API TA_RetCode TA_SetUnstablePeriod( TA_FuncUnstId id,
 
 TA_LIB_API unsigned int TA_GetUnstablePeriod( TA_FuncUnstId id );
 
+/* How the EMA family is seeded: TA_EMAVariation_SMA_SEED (the
+ * default) with the simple average of its first period inputs, or
+ * TA_EMAVariation_FIRST_BAR_SEED with the first value of the series
+ * it reads. Process-wide like the unstable period, and read once per
+ * call, or at Open for a stream. No lookback depends on it.
+ *
+ * Returns TA_BAD_PARAM, and changes nothing, for a value that is not
+ * a TA_EMAVariation member.
+ */
+TA_LIB_API TA_RetCode TA_SetEMAVariation( TA_EMAVariation value );
+
+TA_LIB_API TA_EMAVariation TA_GetEMAVariation( void );
+
 /* DEPRECATED: the MetaStock variant was removed in 0.8.1, so
  * TA_SetCompatibility does nothing and TA_GetCompatibility always
  * answers TA_COMPATIBILITY_DEFAULT. Both are kept so existing
  * sources still compile and link; avoid them in new code.
+ * TA_SetEMAVariation selects the EMA family's first-bar seed.
  */
 TA_LIB_API TA_RetCode TA_SetCompatibility( TA_Compatibility value );
 

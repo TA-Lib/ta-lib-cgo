@@ -42,6 +42,28 @@
    #define TA_FMA_AVAILABLE 0
 #endif
 
+/* The open tier's two frames, each with the body inlined at a constant stride,
+ * kept out of line and out of interprocedural analysis so their code depends
+ * only on that body: a fact the argument checks prove, inlined or propagated,
+ * reshuffles the whole loop. */
+#if defined( __GNUC__ )
+   #if defined( __has_attribute )
+      #if __has_attribute( noipa )
+         #define TA_OPEN_BODY __attribute__((noipa))
+      #endif
+   #endif
+   #ifndef TA_OPEN_BODY
+      #define TA_OPEN_BODY __attribute__((noinline))
+   #endif
+   #define TA_OPEN_INLINE __inline__ __attribute__((always_inline))
+#elif defined( _MSC_VER )
+   #define TA_OPEN_BODY __declspec(noinline)
+   #define TA_OPEN_INLINE __forceinline
+#else
+   #define TA_OPEN_BODY
+   #define TA_OPEN_INLINE
+#endif
+
 /* Provides an equivalent to standard "math.h" functions. */
 #define std_floor floor
 #define std_ceil  ceil
@@ -101,6 +123,18 @@
    #define TA_UNLIKELY(c) __builtin_expect(!!(c), 0)
 #else
    #define TA_UNLIKELY(c) (c)
+#endif
+
+/* TA_RELOAD(v) - v, through memory on x86-64, so that a load last wrote the
+ * register holding it. Same bits. */
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+   static __inline__ double ta_reload( double v ) { volatile double t = v; return t; }
+   #define TA_RELOAD(v) ta_reload( (v) )
+#elif defined(_M_X64) && !defined(_M_ARM64EC) && defined(_MSC_VER)
+   static __inline double ta_reload( double v ) { volatile double t = v; return t; }
+   #define TA_RELOAD(v) ta_reload( (v) )
+#else
+   #define TA_RELOAD(v) (v)
 #endif
 
 /* TA_VMATH_MAP - the loop of a function that is one math-library call per element:
@@ -325,7 +359,9 @@
  * function compiled for AVX, a target_clones or target("fma") one included, as
  * long as the mask is inlined into it: an SSE instruction after 256-bit code
  * stalls until the upper halves are saved. clang rejects both, and keeps the
- * ternary.
+ * ternary. TA_ORDER_STEP is `a < b ? acc + up : (b < a ? acc - dn : acc)` from
+ * the same masks. Keep `acc` the first operand of the add: of two NaNs, x86
+ * returns the first.
  */
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER) && \
     !defined(__NVCOMPILER) && defined(__SSE2_MATH__) && (defined(__x86_64__) || defined(__i386__))
@@ -344,11 +380,48 @@
    #define TA_KEEP_IF_LT(a, b, x) ta_zero_pick( (a), (b), (x), 1 )
    #define TA_ZERO_IF_GT(a, b, x) ta_zero_pick( (b), (a), (x), 0 )
    #define TA_ZERO_IF_LT(a, b, x) ta_zero_pick( (a), (b), (x), 0 )
+   static __inline__ __attribute__((always_inline)) double ta_order_step( double a, double b, double acc, double up, double dn )
+   {
+      double lt = a, gt = b, below = acc, above = acc;
+      __asm__( "%vaddsd {%1, %d0|%d0, %1}" : "+x"(below) : "x"(up) );
+      __asm__( "%vsubsd {%1, %d0|%d0, %1}" : "+x"(above) : "x"(dn) );
+      __asm__( "%vcmpltsd {%1, %d0|%d0, %1}" : "+x"(lt) : "x"(b) );
+      __asm__( "%vcmpltsd {%1, %d0|%d0, %1}" : "+x"(gt) : "x"(a) );
+      __asm__( "%vandpd {%1, %d0|%d0, %1}" : "+x"(below) : "x"(lt) );
+      __asm__( "%vandpd {%1, %d0|%d0, %1}" : "+x"(above) : "x"(gt) );
+      __asm__( "%vorpd {%1, %d0|%d0, %1}" : "+x"(lt) : "x"(gt) );
+      __asm__( "%vandnpd {%1, %d0|%d0, %1}" : "+x"(lt) : "x"(acc) );
+      __asm__( "%vorpd {%1, %d0|%d0, %1}" : "+x"(below) : "x"(above) );
+      __asm__( "%vorpd {%1, %d0|%d0, %1}" : "+x"(below) : "x"(lt) );
+      return below;
+   }
+   #define TA_ORDER_STEP(a, b, acc, up, dn) ta_order_step( (a), (b), (acc), (up), (dn) )
 #else
    #define TA_KEEP_IF_GT(a, b, x) (((a) > (b)) ? (x) : 0.0)
    #define TA_KEEP_IF_LT(a, b, x) (((a) < (b)) ? (x) : 0.0)
    #define TA_ZERO_IF_GT(a, b, x) (((a) > (b)) ? 0.0 : (x))
    #define TA_ZERO_IF_LT(a, b, x) (((a) < (b)) ? 0.0 : (x))
+   #define TA_ORDER_STEP(a, b, acc, up, dn) (((a) < (b)) ? (acc) + (up) : (((b) < (a)) ? (acc) - (dn) : (acc)))
+#endif
+
+/* `c >= o ? c : o` and `c >= o ? o : c` as maxsd/minsd, which a candle's colour
+ * test, a coin flip on real prices, cannot be compiled back into a branch from.
+ * Same bits but on a NaN operand (the operand order is load-bearing). */
+#if defined( __SSE2__ ) || defined( _M_X64 ) || ( defined( _M_IX86_FP ) && _M_IX86_FP >= 2 )
+   #include <emmintrin.h>
+   #define TA_COLOR_MAX(c, o) _mm_cvtsd_f64( _mm_max_sd( _mm_set_sd( (double)(o) ), _mm_set_sd( (double)(c) ) ) )
+   #define TA_COLOR_MIN(c, o) _mm_cvtsd_f64( _mm_min_sd( _mm_set_sd( (double)(c) ), _mm_set_sd( (double)(o) ) ) )
+   /* The candlestick decisions are `&` / `|` chains on purpose, and clang warns
+    * about one whose operand holds a call. Not popped: the warning is reported
+    * at the chain, in the including file. */
+   #if defined( __clang__ ) && defined( __has_warning )
+      #if __has_warning( "-Wbitwise-instead-of-logical" )
+         #pragma clang diagnostic ignored "-Wbitwise-instead-of-logical"
+      #endif
+   #endif
+#else
+   #define TA_COLOR_MAX(c, o) ( (c) >= (o) ? (double)(c) : (double)(o) )
+   #define TA_COLOR_MIN(c, o) ( (c) >= (o) ? (double)(o) : (double)(c) )
 #endif
 
 /* Candlestick macros (used by candlestick functions, where the parameters are always called inClose, inOpen, etc.
@@ -360,8 +433,8 @@
  * variants, PR #33's "double throughout" for the single-precision ones (#138).
  * The >= tests need no cast: float->double is order-preserving. */
 #define TA_REALBODY(IDX)        ( std_fabs( (double)inClose[IDX] - (double)inOpen[IDX] ) )
-#define TA_UPPERSHADOW(IDX)     ( (double)inHigh[IDX] - ( inClose[IDX] >= inOpen[IDX] ? (double)inClose[IDX] : (double)inOpen[IDX] ) )
-#define TA_LOWERSHADOW(IDX)     ( ( inClose[IDX] >= inOpen[IDX] ? (double)inOpen[IDX] : (double)inClose[IDX] ) - (double)inLow[IDX] )
+#define TA_UPPERSHADOW(IDX)     ( (double)inHigh[IDX] - TA_COLOR_MAX( inClose[IDX], inOpen[IDX] ) )
+#define TA_LOWERSHADOW(IDX)     ( TA_COLOR_MIN( inClose[IDX], inOpen[IDX] ) - (double)inLow[IDX] )
 #define TA_HIGHLOWRANGE(IDX)    ( (double)inHigh[IDX] - (double)inLow[IDX] )
 #define TA_CANDLECOLOR(IDX)     ( inClose[IDX] >= inOpen[IDX] ? 1 : -1 )
 
@@ -369,16 +442,22 @@
 #define TA_CANDLEAVGPERIOD(SET) (TA_Globals->candleSettings[TA_##SET].avgPeriod)
 #define TA_CANDLEFACTOR(SET)    (TA_Globals->candleSettings[TA_##SET].factor)
 
-#define TA_CANDLERANGE(SET,IDX) \
-    ( TA_CANDLERANGETYPE(SET) == TA_RangeType_RealBody ? TA_REALBODY(IDX) : \
-    ( TA_CANDLERANGETYPE(SET) == TA_RangeType_HighLow  ? TA_HIGHLOWRANGE(IDX) : \
-    ( TA_CANDLERANGETYPE(SET) == TA_RangeType_Shadows  ? TA_UPPERSHADOW(IDX) + TA_LOWERSHADOW(IDX) : \
+/* The _OF forms take the setting's values, so a generated batch loop can read
+ * them into locals once: the int output store may alias TA_Globals, which keeps
+ * the compiler from hoisting the reads itself. */
+#define TA_CANDLERANGE_OF(RANGETYPE,IDX) \
+    ( (RANGETYPE) == TA_RangeType_RealBody ? TA_REALBODY(IDX) : \
+    ( (RANGETYPE) == TA_RangeType_HighLow  ? TA_HIGHLOWRANGE(IDX) : \
+    ( (RANGETYPE) == TA_RangeType_Shadows  ? TA_UPPERSHADOW(IDX) + TA_LOWERSHADOW(IDX) : \
       0 ) ) )
-#define TA_CANDLEAVERAGE(SET,SUM,IDX) \
-    ( TA_CANDLEFACTOR(SET) \
-        * ( TA_CANDLEAVGPERIOD(SET) != 0.0? SUM / TA_CANDLEAVGPERIOD(SET) : TA_CANDLERANGE(SET,IDX) ) \
-        / ( TA_CANDLERANGETYPE(SET) == TA_RangeType_Shadows ? 2.0 : 1.0 ) \
+#define TA_CANDLEAVERAGE_OF(RANGETYPE,AVGPERIOD,FACTOR,SUM,IDX) \
+    ( (FACTOR) \
+        * ( (AVGPERIOD) != 0.0? SUM / (AVGPERIOD) : TA_CANDLERANGE_OF(RANGETYPE,IDX) ) \
+        / ( (RANGETYPE) == TA_RangeType_Shadows ? 2.0 : 1.0 ) \
     )
+#define TA_CANDLERANGE(SET,IDX) TA_CANDLERANGE_OF(TA_CANDLERANGETYPE(SET),IDX)
+#define TA_CANDLEAVERAGE(SET,SUM,IDX) \
+    TA_CANDLEAVERAGE_OF(TA_CANDLERANGETYPE(SET),TA_CANDLEAVGPERIOD(SET),TA_CANDLEFACTOR(SET),SUM,IDX)
 #define TA_REALBODYGAPUP(IDX2,IDX1)     ( min(inOpen[IDX2],inClose[IDX2]) > max(inOpen[IDX1],inClose[IDX1]) )
 #define TA_REALBODYGAPDOWN(IDX2,IDX1)   ( max(inOpen[IDX2],inClose[IDX2]) < min(inOpen[IDX1],inClose[IDX1]) )
 #define TA_CANDLEGAPUP(IDX2,IDX1)       ( inLow[IDX2] > inHigh[IDX1] )
@@ -392,8 +471,8 @@
  * streams lose bit-exactness with batch on the affected range type.
  */
 #define TA_STREAM_REALBODY(O,H,L,C)     ( std_fabs( (double)(C) - (double)(O) ) )
-#define TA_STREAM_UPPERSHADOW(O,H,L,C)  ( (double)(H) - ( (C) >= (O) ? (double)(C) : (double)(O) ) )
-#define TA_STREAM_LOWERSHADOW(O,H,L,C)  ( ( (C) >= (O) ? (double)(O) : (double)(C) ) - (double)(L) )
+#define TA_STREAM_UPPERSHADOW(O,H,L,C)  ( (double)(H) - TA_COLOR_MAX( (C), (O) ) )
+#define TA_STREAM_LOWERSHADOW(O,H,L,C)  ( TA_COLOR_MIN( (C), (O) ) - (double)(L) )
 #define TA_STREAM_HIGHLOWRANGE(O,H,L,C) ( (double)(H) - (double)(L) )
 #define TA_STREAM_CANDLERANGE(SET,O,H,L,C) \
     ( TA_CANDLERANGETYPE(SET) == TA_RangeType_RealBody ? TA_STREAM_REALBODY(O,H,L,C) : \

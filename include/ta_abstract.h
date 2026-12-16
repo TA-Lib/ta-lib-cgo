@@ -257,22 +257,15 @@ typedef int TA_FuncFlags;
                                           * stream and a batch call, and between
                                           * machines. Not set on a function that
                                           * reaches one only when an MA-type
-                                          * parameter selects MAMA or ALMA.
+                                          * parameter selects MAMA, ALMA or SSF.
                                           * e.g. SIN, LN, HT_SINE.
                                           */
 #define TA_FUNC_FLG_POSITIVE_INPUT 0x00000008
-                                         /* The function assumes its input is
-                                          * positive: it divides by the input,
-                                          * takes its logarithm or root, or
-                                          * measures a percent of it. A series
-                                          * that reaches or crosses zero, such
-                                          * as an oscillator or a spread, gets
-                                          * TA_SUCCESS and an output that may
-                                          * have no meaning. Declaration only:
-                                          * the data is not checked. The
-                                          * function's page on ta-lib.org says
-                                          * what a zero or a negative value does.
-                                          * e.g. ROC, NATR, ZIGZAG, LN.
+                                         /* Deprecated: read each input's sign
+                                          * flags (TA_IN_POSITIVE, TA_IN_ZERO,
+                                          * TA_IN_NEGATIVE) instead. Set on
+                                          * every function with an input that
+                                          * does not admit negative values.
                                           */
 
 typedef struct TA_FuncInfo
@@ -296,6 +289,14 @@ typedef struct TA_FuncInfo
 
 TA_LIB_API TA_RetCode TA_GetFuncInfo( const TA_FuncHandle *handle,
                                       const TA_FuncInfo **funcInfo );
+
+/* The function's attributes: metadata no flag can carry, such as an output's
+ * reference levels, as one JSON object; "{}" when it has none. The string is
+ * static: never free it. Ignore a key you do not know, since a release may add
+ * one. The keys: https://ta-lib.org/spec/abstract/#attributes
+ */
+TA_LIB_API TA_RetCode TA_GetFuncAttributes( const TA_FuncHandle *handle,
+                                            const char **json );
 
 
 /* An alternate way to access all the functions is through the
@@ -422,6 +423,21 @@ typedef int TA_InputFlags;
 #define TA_IN_PRICE_OPENINTEREST 0x00000020
 #define TA_IN_PRICE_TIMESTAMP    0x00000040
 
+/* The signs an input's bars may hold for the result to mean something, in
+ * TA_InputParameterInfo.flags beside the price components. Every input sets
+ * at least one, so test single bits, and mask with the TA_IN_PRICE_* bits
+ * before reading a price input's components as a set. A class is admitted
+ * only where a bar of it gives the formula's true value, not a guarded
+ * placeholder. An input that admits every sign sets all three. On a
+ * TA_Input_Price they speak for the open, high, low and close; volume is
+ * never negative. Declaration only: the data is not checked, and a bar
+ * outside them gets TA_SUCCESS and a value that may have no meaning. The bits
+ * are the same as TA_OUT_POSITIVE, TA_OUT_NEGATIVE and TA_OUT_ZERO.
+ */
+#define TA_IN_POSITIVE           0x00000100
+#define TA_IN_NEGATIVE           0x00000200
+#define TA_IN_ZERO               0x00000400
+
 /* The following are flags for optional inputs.
  *
  * TA_OPTIN_IS_PERCENT:  Input is a percentage.
@@ -474,6 +490,12 @@ typedef int TA_OutputFlags;
                                              * never shifted. */
 #define TA_OUT_PATTERN_WEAK      0x00008000 /* Level 80 occurs too: a weaker form of the pattern,
                                              * on the same bar. */
+#define TA_OUT_BAR_INDEX         0x00010000 /* The value is an absolute index into the input arrays. */
+#define TA_OUT_SEGMENTED         0x00020000 /* A line whose segments restart wherever the function's
+                                             * integer output changes value: never connect across
+                                             * a change. */
+#define TA_OUT_PATTERN_COLOR     0x00040000 /* The sign is the color of the bar the value is for:
+                                             * + when close >= open, - otherwise. Never a call. */
 
 
 /* The following 3 structures will exist for each input, optional

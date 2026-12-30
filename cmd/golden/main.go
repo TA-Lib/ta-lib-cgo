@@ -77,7 +77,7 @@ func run(outDir, version string) error {
 	ccEnv := []string{"CC=" + cc}
 	if err := runCmd(ccEnv, "cmake", "-S", src, "-B", build,
 		"-DBUILD_SHARED_LIBS=OFF", "-DBUILD_STATIC_LIBS=ON",
-		"-DBUILD_DEV_TOOLS=OFF", "-DBUILD_BENCHMARKS=OFF"); err != nil {
+		"-DBUILD_TESTING=OFF", "-DBUILD_BENCHMARKS=OFF"); err != nil {
 		return err
 	}
 	if err := runCmd(ccEnv, "cmake", "--build", build, "--target", "ta-lib-static",
